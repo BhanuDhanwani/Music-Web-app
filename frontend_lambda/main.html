@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <link rel="stylesheet" href="style.css">
+    <title>Main Page - Music Subscription App</title>
+</head>
+<body>
+
+    <h1>Music Subscription App</h1>
+
+    <!-- Flash messages (success alerts) -->
+    <p id="flash-msg" class="message-success"></p>
+
+    <p>
+        <a href="#" id="logout-link">Logout</a>
+    </p>
+
+   <div class="section-box">
+        <h2>User Area</h2>
+        <p>Welcome, <span id="user-name"></span></p>
+    </div>
+
+    <hr>
+
+   <div class="section-box">
+        <h2>Subscription Area</h2>
+
+        <div id="subscriptions-container"></div>
+    </div>
+
+    <hr>
+
+    <div class="section-box">
+        <h2>Query Area</h2>
+
+        <form id="query-form">
+            <div class="query-grid">
+                <div>
+                    <label>Title:</label><br>
+                    <input type="text" name="title">
+                </div>
+
+                <div>
+                    <label>Year:</label><br>
+                    <input type="text" name="year">
+                </div>
+
+                <div>
+                    <label>Artist:</label><br>
+                    <input type="text" name="artist">
+                </div>
+
+                <div>
+                    <label>Album:</label><br>
+                    <input type="text" name="album">
+                </div>
+            </div>
+
+            <div class="query-actions">
+                <button type="submit">Query</button>
+            </div>
+        </form>
+
+        <p id="query-message"></p>
+        <div id="query-results-container"></div>
+    </div>
+
+    <script>
+        // ========================
+        // Configuration
+        // ========================
+        const API_BASE = 'https://b7a43s5bqa.execute-api.us-west-2.amazonaws.com/dev';
+        const email = localStorage.getItem('email');
+        const userName = localStorage.getItem('user_name');
+
+        // Redirect to login if not logged in
+        if (!email || !userName) {
+            window.location.href = 'login.html';
+        }
+
+        // Set user name
+        document.getElementById('user-name').textContent = userName;
+
+        // Logout
+        document.getElementById('logout-link').addEventListener('click', function(e) {
+            e.preventDefault();
+            localStorage.clear();
+            window.location.href = 'login.html';
+        });
+
+        // Load subscriptions on page load
+        loadSubscriptions();
+
+        // ========================
+        // Flash message helper
+        // ========================
+        function flashMessage(msg) {
+            const el = document.getElementById('flash-msg');
+            el.textContent = msg;
+            setTimeout(() => el.textContent = '', 4000);
+        }
+
+        // ========================
+        // Subscription loading & rendering
+        // ========================
+        async function loadSubscriptions() {
+            const container = document.getElementById('subscriptions-container');
+            container.innerHTML = '';
+
+            try {
+                const res = await fetch(`${API_BASE}/subscriptions?email=${encodeURIComponent(email)}`);
+                const data = await res.json();
+                if (!data.success || data.items.length === 0) {
+                    container.innerHTML = '<p class="empty-message">You have not subscribed to any songs yet.</p>';
+                    return;
+                }
+
+                // Build bulk remove form
+                const form = document.createElement('form');
+                form.id = 'bulk-remove-form';
+                form.innerHTML = `
+                    <div class="bulk-actions">
+                        <label>
+                            <input type="checkbox" id="selectAll">
+                            Select All
+                        </label>
+                        <button type="button" id="remove-selected-btn">Remove Selected</button>
+                    </div>
+                `;
+
+                data.items.forEach(song => {
+                    const card = document.createElement('div');
+                    card.className = 'song-card';
+                    card.innerHTML = `
+                        <label class="select-song">
+                            <input
+                                type="checkbox"
+                                name="selected_songs"
+                                value="${song.artist}|||${song.title}|||${song.year}"
+                                class="song-checkbox"
+                            >
+                            Select
+                        </label>
+
+                        <p><strong>Title:</strong> ${song.title}</p>
+                        <p><strong>Artist:</strong> ${song.artist}</p>
+                        <p><strong>Year:</strong> ${song.year}</p>
+                        <p><strong>Album:</strong> ${song.album || ''}</p>
+
+                        ${song.presigned_image_url ? `<img src="${song.presigned_image_url}" alt="${song.artist}">` : ''}
+
+                        <button class="remove-single-btn" data-artist="${song.artist}" data-title="${song.title}" data-year="${song.year}">Remove</button>
+                    `;
+                    form.appendChild(card);
+                });
+
+                container.appendChild(form);
+
+                // Select all functionality
+                document.getElementById('selectAll').addEventListener('change', function() {
+                    const checkboxes = document.querySelectorAll('.song-checkbox');
+                    checkboxes.forEach(cb => cb.checked = this.checked);
+                });
+
+                // Bulk remove button
+                document.getElementById('remove-selected-btn').addEventListener('click', bulkRemove);
+
+                // Single remove buttons
+                document.querySelectorAll('.remove-single-btn').forEach(btn => {
+                    btn.addEventListener('click', function() {
+                        const artist = this.dataset.artist;
+                        const title = this.dataset.title;
+                        const year = this.dataset.year;
+                        removeSubscription(artist, title, year);
+                    });
+                });
+            } catch (err) {
+                console.error(err);
+                container.innerHTML = '<p>Error loading subscriptions.</p>';
+            }
+        }
+
+        async function removeSubscription(artist, title, year) {
+            try {
+                const res = await fetch(`${API_BASE}/subscriptions`, {
+                    method: 'DELETE',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ email, artist, title, year })
+                });
+                const data = await res.json();
+                if (data.success) {
+                    flashMessage('Subscription removed successfully.');
+                    loadSubscriptions();
+                } else {
+                    alert(data.message);
+                }
+            } catch (err) {
+                alert('Error removing subscription.');
+            }
+        }
+
+        async function bulkRemove() {
+            const checked = document.querySelectorAll('.song-checkbox:checked');
+            if (checked.length === 0) {
+                alert('Please select at least one song to remove.');
+                return;
+            }
+            // Remove each checked subscription individually
+            for (const cb of checked) {
+                const [artist, title, year] = cb.value.split('|||');
+                await removeSubscription(artist, title, year);
+            }
+            loadSubscriptions();
+        }
+
+        // ========================
+        // Query handling
+        // ========================
+        document.getElementById('query-form').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            const formData = new FormData(this);
+            const params = new URLSearchParams();
+            for (let [key, value] of formData.entries()) {
+                if (value.trim()) params.append(key, value.trim());
+            }
+            if (params.toString() === '') {
+                document.getElementById('query-message').textContent = 'At least one field must be completed.';
+                return;
+            }
+
+            document.getElementById('query-message').textContent = '';
+            document.getElementById('query-results-container').innerHTML = '';
+
+            try {
+                const res = await fetch(`${API_BASE}/music?${params.toString()}`);
+                const data = await res.json();
+                if (!data.success) {
+                    document.getElementById('query-message').textContent = data.message;
+                    return;
+                }
+                document.getElementById('query-message').textContent = `Number of songs found: ${data.number_of_songs_found}`;
+                renderQueryResults(data.items);
+            } catch (err) {
+                document.getElementById('query-message').textContent = 'Query failed. Please try again.';
+            }
+        });
+
+        async function renderQueryResults(items) {
+            const container = document.getElementById('query-results-container');
+            container.innerHTML = '<h3>Query Results</h3>';
+
+            // First, get current subscriptions to mark already subscribed songs
+            let subscribedKeys = new Set();
+            try {
+                const subRes = await fetch(`${API_BASE}/subscriptions?email=${encodeURIComponent(email)}`);
+                const subData = await subRes.json();
+                if (subData.success) {
+                    subData.items.forEach(s => {
+                        const key = `${s.artist}|||${s.title}|||${s.year}`.toLowerCase();
+                        subscribedKeys.add(key);
+                    });
+                }
+            } catch (e) {}
+
+            const form = document.createElement('form');
+            form.id = 'bulk-subscribe-form';
+            form.innerHTML = `
+                <div class="bulk-actions">
+                    <label>
+                        <input type="checkbox" id="selectAllResults">
+                        Select All Results
+                    </label>
+                    <button type="button" id="subscribe-selected-btn">Subscribe Selected</button>
+                </div>
+            `;
+
+            items.forEach(song => {
+                const card = document.createElement('div');
+                card.className = 'song-card';
+
+                // Check if already subscribed
+                const songKey = `${song.artist}|||${song.title}|||${song.year}`.toLowerCase();
+                const isSubscribed = subscribedKeys.has(songKey);
+
+                if (isSubscribed) {
+                    card.innerHTML = `
+                        <p class="message-success"><strong>Already subscribed</strong></p>
+                        <p><strong>Title:</strong> ${song.title}</p>
+                        <p><strong>Artist:</strong> ${song.artist}</p>
+                        <p><strong>Year:</strong> ${song.year}</p>
+                        <p><strong>Album:</strong> ${song.album || ''}</p>
+                        ${song.presigned_image_url ? `<img src="${song.presigned_image_url}" alt="${song.artist}">` : ''}
+                        <button type="button" disabled>Subscribed</button>
+                    `;
+                } else {
+                    card.innerHTML = `
+                        <label class="select-song">
+                            <input
+                                type="checkbox"
+                                name="selected_query_songs"
+                                value="${encodeURIComponent(JSON.stringify(song))}"
+                                class="query-song-checkbox"
+                            >
+                            Select
+                        </label>
+                        <p><strong>Title:</strong> ${song.title}</p>
+                        <p><strong>Artist:</strong> ${song.artist}</p>
+                        <p><strong>Year:</strong> ${song.year}</p>
+                        <p><strong>Album:</strong> ${song.album || ''}</p>
+                        ${song.presigned_image_url ? `<img src="${song.presigned_image_url}" alt="${song.artist}">` : ''}
+                        <button class="subscribe-single-btn" data-song='${JSON.stringify(song)}'>Subscribe</button>
+                    `;
+                }
+                form.appendChild(card);
+            });
+
+            container.appendChild(form);
+
+            // Select all results checkbox
+            document.getElementById('selectAllResults')?.addEventListener('change', function() {
+                document.querySelectorAll('.query-song-checkbox').forEach(cb => cb.checked = this.checked);
+            });
+
+            // Subscribe selected button
+            document.getElementById('subscribe-selected-btn')?.addEventListener('click', bulkSubscribe);
+
+            // Single subscribe buttons
+            document.querySelectorAll('.subscribe-single-btn').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    const song = JSON.parse(this.dataset.song);
+                    subscribeSong(song);
+                });
+            });
+        }
+
+        async function subscribeSong(song) {
+            try {
+                const res = await fetch(`${API_BASE}/subscriptions`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        email: email,
+                        title: song.title,
+                        artist: song.artist,
+                        year: String(song.year),
+                        album: song.album || '',
+                        image_key: song.image_key || '',
+                        image_url: song.image_url || ''
+                    })
+                });
+                const data = await res.json();
+                if (data.success) {
+                    flashMessage('Song subscribed successfully.');
+                    loadSubscriptions(); // refresh subscription area
+                    // Optionally re-render query results to update "Already subscribed"
+                    // For now we leave as is
+                } else {
+                    alert(data.message);
+                }
+            } catch (err) {
+                alert('Subscription failed.');
+            }
+        }
+
+        async function bulkSubscribe() {
+            const checked = document.querySelectorAll('.query-song-checkbox:checked');
+            if (checked.length === 0) {
+                alert('Please select at least one song to subscribe.');
+                return;
+            }
+            let successCount = 0;
+            let duplicateCount = 0;
+            for (const cb of checked) {
+                const song = JSON.parse(decodeURIComponent(cb.value));
+                try {
+                    const res = await fetch(`${API_BASE}/subscriptions`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            email: email,
+                            title: song.title,
+                            artist: song.artist,
+                            year: String(song.year),
+                            album: song.album || '',
+                            image_key: song.image_key || '',
+                            image_url: song.image_url || ''
+                        })
+                    });
+                    const data = await res.json();
+                    if (data.success) successCount++;
+                    else duplicateCount++;
+                } catch (e) {
+                    duplicateCount++;
+                }
+            }
+            if (successCount > 0) flashMessage(`${successCount} song(s) subscribed successfully.`);
+            if (duplicateCount > 0) alert(`${duplicateCount} song(s) already subscribed.`);
+            loadSubscriptions();
+        }
+    </script>
+
+</body>
+</html>

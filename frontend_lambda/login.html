@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <link rel="stylesheet" href="style.css">
+    <title>Login - Music Subscription App</title>
+</head>
+<body>
+
+    <div class="container auth-box">
+        <h1>Login</h1>
+
+        <!-- Flash messages (from registration redirect) -->
+        <p id="flash-msg" style="color: green;"></p>
+
+        <!-- Error message placeholder -->
+        <p id="error-msg" style="color: red;"></p>
+
+        <form id="login-form">
+            <label>Email:</label><br>
+            <input type="email" name="email" id="login-email" required><br><br>
+
+            <label>Password:</label><br>
+            <input type="password" name="password" id="login-password" required><br><br>
+
+            <button type="submit">Login</button>
+        </form>
+
+        <p>
+            Don't have an account?
+            <a href="register.html">Register here</a>
+        </p>
+    </div>
+
+    <script>
+        // Show "Registration successful" if redirected from register page
+        const urlParams = new URLSearchParams(window.location.search);
+        if (urlParams.get('registered') === 'true') {
+            document.getElementById('flash-msg').textContent = 'Registration successful. Please login.';
+        }
+
+        document.getElementById('login-form').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            const email = document.getElementById('login-email').value.trim();
+            const password = document.getElementById('login-password').value.trim();
+            const errorEl = document.getElementById('error-msg');
+            errorEl.textContent = '';
+
+            try {
+                const res = await fetch('https://b7a43s5bqa.execute-api.us-west-2.amazonaws.com/dev/login', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ email, password })
+                });
+                const data = await res.json();
+                if (data.success) {
+                    localStorage.setItem('email', data.email);
+                    localStorage.setItem('user_name', data.user_name);
+                    window.location.href = 'main.html';
+                } else {
+                    errorEl.textContent = data.message;
+                }
+            } catch (err) {
+                errorEl.textContent = 'Network error. Please try again.';
+            }
+        });
+    </script>
+
+</body>
+</html>

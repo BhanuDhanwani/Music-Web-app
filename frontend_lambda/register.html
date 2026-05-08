@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <link rel="stylesheet" href="style.css">
+    <title>Register - Music Subscription App</title>
+</head>
+<body>
+
+    <div class="container auth-box">
+        <h1>Register</h1>
+
+        <p id="error-msg" style="color: red;"></p>
+
+        <form id="register-form">
+            <label>Email:</label><br>
+            <input type="email" name="email" id="reg-email" required><br><br>
+
+            <label>Username:</label><br>
+            <input type="text" name="user_name" id="reg-username" required><br><br>
+
+            <label>Password:</label><br>
+            <input type="password" name="password" id="reg-password" required><br><br>
+
+            <button type="submit">Register</button>
+        </form>
+
+        <p>
+            Already have an account?
+            <a href="login.html">Login here</a>
+        </p>
+    </div>
+
+    <script>
+        document.getElementById('register-form').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            const email = document.getElementById('reg-email').value.trim();
+            const user_name = document.getElementById('reg-username').value.trim();
+            const password = document.getElementById('reg-password').value.trim();
+            const errorEl = document.getElementById('error-msg');
+            errorEl.textContent = '';
+
+            try {
+                const res = await fetch('https://b7a43s5bqa.execute-api.us-west-2.amazonaws.com/dev/register', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ email, user_name, password })
+                });
+                const data = await res.json();
+                if (data.success) {
+                    window.location.href = 'login.html?registered=true';
+                } else {
+                    errorEl.textContent = data.message;
+                }
+            } catch (err) {
+                errorEl.textContent = 'Registration failed. Check your connection.';
+            }
+        });
+    </script>
+
+</body>
+</html>
