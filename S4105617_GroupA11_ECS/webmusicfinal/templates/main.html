@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <title>Main Page - Music Subscription App</title>
+</head>
+<body>
+
+    <h1>Music Subscription App</h1>
+
+    {% with messages = get_flashed_messages() %}
+        {% if messages %}
+            {% for msg in messages %}
+                <p class="message-success">{{ msg }}</p>
+            {% endfor %}
+        {% endif %}
+    {% endwith %}
+
+    <p>
+        <a href="/logout">Logout</a>
+    </p>
+
+   <div class="section-box">
+        <h2>User Area</h2>
+        <p>Welcome, {{ user_name }}</p>
+    </div>
+
+    <hr>
+
+   <div class="section-box">
+        <h2>Subscription Area</h2>
+
+        {% if subscriptions %}
+
+            <form method="POST" action="/remove_selected" id="bulkRemoveForm">
+
+                <div class="bulk-actions">
+                    <label>
+                        <input type="checkbox" id="selectAll">
+                        Select All
+                    </label>
+
+                    <button type="submit">Remove Selected</button>
+                </div>
+
+                {% for song in subscriptions %}
+                    <div class="song-card">
+
+                        <label class="select-song">
+                            <input 
+                                type="checkbox" 
+                                name="selected_songs" 
+                                value="{{ song.artist }}|||{{ song.title }}|||{{ song.year }}"
+                                class="song-checkbox"
+                            >
+                            Select
+                        </label>
+
+                        <p><strong>Title:</strong> {{ song.title }}</p>
+                        <p><strong>Artist:</strong> {{ song.artist }}</p>
+                        <p><strong>Year:</strong> {{ song.year }}</p>
+                        <p><strong>Album:</strong> {{ song.album }}</p>
+
+                        {% if song.presigned_image_url %}
+                            <img src="{{ song.presigned_image_url }}" alt="{{ song.artist }}">
+                        {% endif %}
+
+                        <button 
+                            type="submit"
+                            formaction="/remove"
+                            formmethod="POST"
+                            name="single_song"
+                            value="{{ song.artist }}|||{{ song.title }}|||{{ song.year }}"
+                        >
+                            Remove
+                        </button>
+
+                    </div>
+                {% endfor %}
+
+            </form>
+
+        {% else %}
+            <p class="empty-message">You have not subscribed to any songs yet.</p>
+        {% endif %}
+    </div>
+
+
+    <hr>
+    <div class="section-box">
+        <h2>Query Area</h2>
+
+        <form method="POST" action="/main">
+            <div class="query-grid">
+                <div>
+                    <label>Title:</label><br>
+                    <input type="text" name="title">
+                </div>
+
+                <div>
+                    <label>Year:</label><br>
+                    <input type="text" name="year">
+                </div>
+
+                <div>
+                    <label>Artist:</label><br>
+                    <input type="text" name="artist">
+                </div>
+
+                <div>
+                    <label>Album:</label><br>
+                    <input type="text" name="album">
+                </div>
+            </div>
+
+            <div class="query-actions">
+                <button type="submit">Query</button>
+            </div>
+        </form>
+
+        {% if query_message %}
+            <p><strong>{{ query_message }}</strong></p>
+        {% endif %}
+
+        {% if query_results %}
+            <h3>Query Results</h3>
+
+            <form method="POST" action="/subscribe_selected" id="bulkSubscribeForm">
+
+                <div class="bulk-actions">
+                    <label>
+                        <input type="checkbox" id="selectAllResults">
+                        Select All Results
+                    </label>
+
+                    <button type="submit">Subscribe Selected</button>
+                </div>
+
+                {% for song in query_results %}
+                    <div class="song-card">
+
+                        {% if song.is_subscribed %}
+                            <p class="message-success"><strong>Already subscribed</strong></p>
+                        {% else %}
+                            <label class="select-song">
+                                <input 
+                                    type="checkbox" 
+                                    name="selected_query_songs" 
+                                    value="{{ song.title }}|||{{ song.artist }}|||{{ song.year }}|||{{ song.album }}|||{{ song.image_key }}|||{{ song.image_url }}"
+                                    class="query-song-checkbox"
+                                >
+                                Select
+                            </label>
+                        {% endif %}
+
+                        <p><strong>Title:</strong> {{ song.title }}</p>
+                        <p><strong>Artist:</strong> {{ song.artist }}</p>
+                        <p><strong>Year:</strong> {{ song.year }}</p>
+                        <p><strong>Album:</strong> {{ song.album }}</p>
+
+                        {% if song.presigned_image_url %}
+                            <img src="{{ song.presigned_image_url }}" alt="{{ song.artist }}">
+                        {% endif %}
+
+                        {% if song.is_subscribed %}
+                            <button type="button" disabled>Subscribed</button>
+                        {% else %}
+                            <button 
+                                type="submit"
+                                formaction="/subscribe"
+                                formmethod="POST"
+                                name="single_query_song"
+                                value="{{ song.title }}|||{{ song.artist }}|||{{ song.year }}|||{{ song.album }}|||{{ song.image_key }}|||{{ song.image_url }}"
+                            >
+                                Subscribe
+                            </button>
+                        {% endif %}
+
+                    </div>
+                {% endfor %}
+
+            </form>
+        {% endif %}
+    </div>
+    <script>
+        const selectAll = document.getElementById("selectAll");
+        const songCheckboxes = document.querySelectorAll(".song-checkbox");
+
+        if (selectAll) {
+            selectAll.addEventListener("change", function () {
+                songCheckboxes.forEach(function (checkbox) {
+                    checkbox.checked = selectAll.checked;
+                });
+            });
+        }
+
+        const selectAllResults = document.getElementById("selectAllResults");
+        const querySongCheckboxes = document.querySelectorAll(".query-song-checkbox");
+
+        if (selectAllResults) {
+            selectAllResults.addEventListener("change", function () {
+                querySongCheckboxes.forEach(function (checkbox) {
+                    checkbox.checked = selectAllResults.checked;
+                });
+            });
+        }
+    </script>
+</body>
+</html>

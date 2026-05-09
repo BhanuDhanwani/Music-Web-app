@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <title>Register - Music Subscription App</title>
+</head>
+<body>
+
+    <div class="container auth-box"> 
+        <h1>Register</h1>
+
+        {% if message %}
+            <p style="color: red;">{{ message }}</p>
+        {% endif %}
+
+        <form method="POST" action="/register">
+            <label>Email:</label><br>
+            <input type="email" name="email" required><br><br>
+
+            <label>Username:</label><br>
+            <input type="text" name="user_name" required><br><br>
+
+            <label>Password:</label><br>
+            <input type="password" name="password" required><br><br>
+
+            <button type="submit">Register</button>
+        </form>
+
+        <p>
+            Already have an account?
+            <a href="/login">Login here</a>
+        </p>
+
+    </div>
+
+
+
+</body>
+</html>
